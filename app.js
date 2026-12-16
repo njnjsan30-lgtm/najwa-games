@@ -1,165 +1,206 @@
-(() => {
 const app = document.getElementById('app');
 const UNITS = [
-  ['الخلايا والمخلوقات الحية','1f9a0','#b8f28a','#57c84d'],
-  ['جسم الإنسان والصحة','1fac0','#ffc1cf','#ff6f91'],
-  ['الأنظمة البيئية','1f33f','#a8f0d8','#20bf8f'],
-  ['الأرض ومواردها','1f30d','#ffd9a0','#ff9f43'],
-  ['الطقس والمناخ ودورة الماء','26c5','#bfe6ff','#3fa9f5'],
-  ['الفضاء','1f680','#d5c5ff','#8c6bf5'],
-  ['المادة وتغيراتها','1f9ea','#ffc8f0','#e75cc0'],
-  ['القوى والطاقة','26a1','#fff0a0','#f5b800']];
+  ['الخلايا والمخلوقات الحية','1f9a0','#b8f28a','#57c84d'],['جسم الإنسان والصحة','1fac0','#ffc1cf','#ff6f91'],
+  ['الأنظمة البيئية','1f33f','#a8f0d8','#20bf8f'],['الأرض ومواردها','1f30d','#ffd9a0','#ff9f43'],
+  ['الطقس والمناخ ودورة الماء','26c5','#bfe6ff','#3fa9f5'],['الفضاء','1f680','#d5c5ff','#8c6bf5'],
+  ['المادة وتغيراتها','1f9ea','#ffc8f0','#e75cc0'],['القوى والطاقة','26a1','#fff0a0','#f5b800']];
 const CHARS = ['g1','g2','g3','g4','g5','g6'];
-const RESERVED = ['sola'];
+const SEQS = {
+  'الخلايا والمخلوقات الحية':[['دورة حياة الفراشة',['بيضة','يرقة','عذراء','فراشة']],['من الأصغر إلى الأكبر',['خلية','نسيج','عضو','جهاز']],['نمو النبات',['بذرة','إنبات','نبتة صغيرة','نبات مزهر']]],
+  'جسم الإنسان والصحة':[['رحلة الطعام',['الفم','المريء','المعدة','الأمعاء الدقيقة','الأمعاء الغليظة']]],
+  'الأنظمة البيئية':[['سلسلة غذائية',['الشمس','العشب','الجرادة','الضفدع','الأفعى']]],
+  'الأرض ومواردها':[['طبقات الأرض من الخارج إلى الداخل',['القشرة','الستار','اللب الخارجي','اللب الداخلي']]],
+  'الطقس والمناخ ودورة الماء':[['دورة الماء',['تبخر','تكاثف','هطول','جريان وتجمع']]],
+  'الفضاء':[['الكواكب من الأقرب للشمس',['عطارد','الزهرة','الأرض','المريخ','المشتري','زحل','أورانوس','نبتون']]],
+  'المادة وتغيراتها':[['تسخين الثلج',['ثلج','ماء سائل','ماء يغلي','بخار']]],
+  'القوى والطاقة':[['إضاءة المصباح',['نوصل الأسلاك بالبطارية','نغلق الدائرة','يمر التيار','يضيء المصباح']]]
+};
 const src = c => (window.ASSETS && window.ASSETS[c]) || (CHARS.includes(c) ? `assets/chars/${c}.png` : `assets/icons/${c}.webp`);
 const img = (c, cls='') => `<img class="${cls}" alt="" src="${src(c)}">`;
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ar = n => n.toLocaleString('ar-SA');
+const face = (c, cls='girl') => img(CHARS.includes(c) ? c : 'g1', cls);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ar = n => (Number(n) || 0).toLocaleString('ar-SA');
 const shuffle = a => { a = [...a]; for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
-let user = null, questions = [], store, muted = false, ac;
+const $ = id => document.getElementById(id);
+const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => f(b));
+let user = null, uid = null, base = [], custom = [], hw = null, store, muted = false, ac, unsubs = [];
+const bank = () => [...base, ...custom];
+const floats = () => `<div class="float">${['1f680','1f9a0','1f30d','1fac0','1f308','1f52c'].map((c,i)=>img(c,'f'+i)).join('')}</div>`;
+function view(html){ unsubs.forEach(f => f()); unsubs = []; try { speechSynthesis.cancel(); } catch {} app.innerHTML = floats() + html; scrollTo(0,0); }
+function redraw(html){ app.innerHTML = floats() + html; }
+function toast(t){ const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 2600); }
 function beep(ok){ if (muted) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)();
   (ok ? [660,880,1175] : [300,220]).forEach((f,i) => { const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.11;
     o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.18); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.2); }); } catch {} }
 function speak(text){ try { speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='ar-SA'; speechSynthesis.speak(u); } catch {} }
 function confetti(){ for (let k=0;k<36;k++){ const e=document.createElement('u'); e.style.cssText=`left:${Math.random()*100}%;background:hsl(${k*47},90%,62%);animation-delay:${Math.random()*.4}s`; document.body.append(e); setTimeout(()=>e.remove(),2200); } }
-const floats = () => `<div class="float">${['1f680','1f9a0','1f30d','1fac0','1f308','1f52c'].map((c,i)=>img(c,'f'+i)).join('')}</div>`;
 const BADGES = [['1f3af','أول إجابة',u=>u.points>=10],['1f525','٥٠ نقطة',u=>u.points>=50],['1f4a1','٢٠٠ نقطة',u=>u.points>=200],
   ['1f3c5','درس بثلاث نجوم',u=>Object.values(u.stars||{}).includes(3)],['1f48e','خمسمية نقطة',u=>u.points>=500],['1f947','نجوم كل الدروس',u=>Object.keys(u.stars||{}).length===UNITS.length]];
 
-// وضع التجربة: يحفظ على الجهاز فقط
-function localStore(){
-  let mem = {};
-  const load = () => { try { return JSON.parse(localStorage.getItem('njw') || '{}'); } catch { return mem; } };
-  const save = d => { mem = d; try { localStorage.setItem('njw', JSON.stringify(d)); } catch {} };
-  const hash = s => [...s].reduce((h,c) => (h*31 + c.codePointAt(0)) | 0, 7);
-  return {
-    async signup(name, pass){ const d=load(); d.users ||= {}; if (d.users[name]) throw 'الاسم مستخدم، اختاري غيره';
-      d.users[name]={name, h:hash(pass), points:0, char:null}; d.me=name; save(d); return d.users[name]; },
-    async login(name, pass){ const d=load(), u=d.users?.[name]; if (!u || u.h!==hash(pass)) throw 'الاسم أو الرقم السري غير صحيح';
-      d.me=name; save(d); return u; },
-    async current(){ const d=load(); return d.users?.[d.me] || null; },
-    async save(u){ const d=load(); d.users[u.name]=u; save(d); },
-    async logout(){ const d=load(); delete d.me; save(d); }
-  };
+async function persist(){
+  if (!user || user.guest) return;
+  const {points, stars={}, wrong={}, char=null, hwDone=''} = user;
+  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone});
+    await store.set(`board/${uid}`, {name:user.name, char, points}); }
+  catch { toast('ما انحفظت النقاط، تأكدي من الإنترنت'); }
 }
 
-async function fireStore(cfg){
-  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
-  const [A, Au, F] = await Promise.all(['app','auth','firestore'].map(m => import(`${base}firebase-${m}.js`)));
-  const fb = A.initializeApp(cfg), auth = Au.getAuth(fb), db = F.getFirestore(fb);
-  const mail = n => 'u' + [...new TextEncoder().encode(n)].map(b => b.toString(16).padStart(2,'0')).join('') + '@najwa-games.app';
-  const ref = () => F.doc(db, 'users', auth.currentUser.uid);
-  const read = async () => (await F.getDoc(ref())).data();
-  const msg = e => ({'auth/email-already-in-use':'الاسم مستخدم، اختاري غيره','auth/invalid-credential':'الاسم أو الرقم السري غير صحيح',
-    'auth/too-many-requests':'محاولات كثيرة، انتظري شوي'}[e.code] || 'تعذر الاتصال، حاولي مرة ثانية');
-  return {
-    async signup(name, pass){ try { await Au.createUserWithEmailAndPassword(auth, mail(name), pass);
-      const u={name, points:0, char:null}; await F.setDoc(ref(), u); return u; } catch(e){ throw msg(e); } },
-    async login(name, pass){ try { await Au.signInWithEmailAndPassword(auth, mail(name), pass);
-      return (await read()) || {name, points:0, char:null}; } catch(e){ throw msg(e); } },
-    async current(){ await auth.authStateReady(); return auth.currentUser ? (await read()) || null : null; },
-    async save(u){ await F.setDoc(ref(), u); },
-    async logout(){ await Au.signOut(auth); }
-  };
+async function loadShared(){
+  try { custom = await store.list('questions'); hw = await store.get('config/class'); } catch { custom = []; hw = null; }
 }
 
-const persist = () => { if (user && !user.guest) store.save(user).catch(() => alert('ما انحفظت النقاط، تأكدي من الإنترنت')); };
+async function enter(name){
+  if (store.isTeacher()) { await loadShared(); return teacherHome(); }
+  let d = await store.get(`users/${uid}`);
+  if (!d) { d = {name: name || 'طالبة', points:0, char:null}; await store.set(`users/${uid}`, d); }
+  if (d.deleted) { await store.logout(); authScreen(); return toast('هذا الحساب موقوف، كلمي المعلمة'); }
+  user = d; await loadShared();
+  CHARS.includes(user.char) ? (persist(), home()) : charScreen();
+}
 
 function authScreen(signup=false){
-  app.innerHTML = `${floats()}
-    <section class="h hero">${img('g1','girl')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div>${img('1f9ea','rk')}</section>
+  view(`<section class="h hero">${face('g1')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div>${img('1f9ea','rk')}</section>
     <div class="card form"><h1>${signup ? 'يلا نسوي حسابك' : 'هلا فيك!'}</h1>
     <input id="n" placeholder="اسم المستخدم" maxlength="15" autocomplete="username">
     <input id="p" type="password" placeholder="الرقم السري (6 خانات أو أكثر)" autocomplete="${signup?'new-password':'current-password'}">
     ${signup ? '<p>لا تكتبين اسمك الكامل ولا رقم جوالك</p>' : ''}
     <p class="err" id="e"></p><button class="go" id="ok">${signup?'سجليني':'دخول'}</button>
-    <button class="alt new" id="sw">${signup?'عندي حساب':'حساب جديد'}</button><button class="alt guest" id="guest">دخول كضيفة</button></div>`;
-  const $ = id => document.getElementById(id);
+    <button class="alt new" id="sw">${signup?'عندي حساب':'حساب جديد'}</button><button class="alt guest" id="guest">دخول كضيفة</button></div>`);
   $('sw').onclick = () => authScreen(!signup);
-  $('guest').onclick = () => { user={name:'ضيفة',points:0,char:CHARS[0],guest:true}; home(); };
+  $('guest').onclick = () => { user = {name:'ضيفة',points:0,char:'g1',guest:true}; custom = []; hw = null; home(); };
   $('ok').onclick = async () => {
     const name = $('n').value.trim().toLowerCase(), pass = $('p').value;
     if (name.length < 3) return $('e').textContent = 'الاسم 3 أحرف على الأقل';
     if (pass.length < 6) return $('e').textContent = 'الرقم السري 6 خانات على الأقل';
-    if (signup && RESERVED.includes(name)) return $('e').textContent = 'هذا الاسم محجوز';
+    if (signup && name === TEACHER) return $('e').textContent = 'هذا الاسم محجوز';
     $('ok').disabled = true;
-    try { user = await (signup ? store.signup(name,pass) : store.login(name,pass)); CHARS.includes(user.char) ? home() : charScreen(); }
-    catch(e){ $('e').textContent = typeof e === 'string' ? e : 'صار خطأ، حاولي مرة ثانية'; $('ok').disabled = false; }
+    try { uid = await (signup ? store.signup(name,pass) : store.login(name,pass)); await enter(name); }
+    catch(e){ if ($('e')) { $('e').textContent = typeof e === 'string' ? e : 'صار خطأ، حاولي مرة ثانية'; $('ok').disabled = false; } }
   };
   $('p').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
 }
 
+async function logout(){ if (!user?.guest) await store.logout(); user = null; authScreen(); }
+
 function charScreen(){
-  app.innerHTML = `${floats()}<div class="card"><h1>اختاري شخصيتك</h1><div class="chars">${CHARS.map((c,i) =>
-    `<button class="c" data-c="${c}" style="--a:${UNITS[i][2]};--b:${UNITS[i][3]};--d:${i*.1}s"><span>${img(c)}</span></button>`).join('')}</div></div>`;
-  app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { user.char=b.dataset.c; persist(); home(); });
+  view(`<div class="card"><h1>اختاري شخصيتك</h1><div class="chars">${CHARS.map((c,i) =>
+    `<button class="c" data-c="${c}" style="--a:${UNITS[i][2]};--b:${UNITS[i][3]};--d:${i*.1}s"><span>${img(c)}</span></button>`).join('')}</div></div>`);
+  on('[data-c]', b => { user.char = b.dataset.c; persist(); home(); });
 }
 
 function home(){
   const day = Math.floor((Date.now() + 3*3600e3) / 864e5), today = UNITS[day % UNITS.length];
   const level = Math.floor(user.points/100)+1, got = user.points%100;
-  app.innerHTML = `${floats()}<header>${img('1f9ea')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div><span class="p">${img('2b50')}${ar(user.points)}</span></header>
-  <section class="h">${img(user.char,'girl')}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}</p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
+  const mistakes = Object.keys(user.wrong||{}).filter(id => bank().some(q => String(q.id) === id)).length;
+  view(`<header>${img('1f9ea')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div><span class="p">${img('2b50')}${ar(user.points)}</span></header>
+  <section class="h">${face(user.char)}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}</p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
   <div class="lv"><b>المستوى ${ar(level)}</b><div class="bar"><s style="width:${got}%"></s></div><small>باقي ${ar(100-got)} نقطة</small></div>
+  ${hw?.unit ? `<button class="hw" id="hw">${img('1f4dd')}<span><b>واجب المعلمة: ${esc(hw.unit)}</b><small>${user.hwDone===hw.key ? 'خلصتيه، أحسنتِ!' : 'آخر موعد: ' + esc(hw.due || 'مفتوح')}</small></span></button>` : ''}
+  <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`]].map(([id,c,n],i) =>
+    `<button class="c" id="${id}" style="--a:#fff;--b:${UNITS[i+4][3]};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b></button>`).join('')}</div>
   <h2>اختاري مغامرتك</h2><div class="g">${UNITS.map(([n,c,a,b],i) =>
     `<button class="c" data-u="${i}" style="--a:${a};--b:${b};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b><em>${[0,1,2].map(k=>`<span class="${k<(user.stars?.[n]||0)?'':'off'}">${img('2b50')}</span>`).join('')}</em></button>`).join('')}</div>
   <h2>أوسمتي</h2><div class="badges">${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
-  <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button><button class="link" id="out">خروج</button></p>`;
-  document.getElementById('daily').onclick = () => pick(today[0]);
-  document.getElementById('ch').onclick = charScreen;
-  document.getElementById('snd').onclick = () => { muted = !muted; home(); };
-  document.getElementById('out').onclick = async () => { if (!user.guest) await store.logout(); user=null; authScreen(); };
-  app.querySelectorAll('[data-u]').forEach(b => b.onclick = () => pick(UNITS[b.dataset.u][0]));
+  <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button><button class="link" id="out">خروج</button></p>`);
+  $('daily').onclick = () => quiz(today[0]);
+  $('ch').onclick = charScreen;
+  $('snd').onclick = () => { muted = !muted; home(); };
+  $('out').onclick = logout;
+  if ($('hw')) $('hw').onclick = () => quiz(hw.unit, 'hw');
+  const need = f => () => user.guest ? toast('سجلي حساب عشان تلعبين مع البنات') : f();
+  $('join').onclick = need(joinScreen); $('duel').onclick = need(duelScreen); $('top').onclick = need(boardScreen);
+  $('rev').onclick = () => mistakes ? quiz(null, 'rev') : toast('ما عندك أخطاء، ممتازة!');
+  on('[data-u]', b => pick(UNITS[b.dataset.u][0]));
 }
 
 function pick(unit){
   const u = UNITS.find(x => x[0] === unit);
-  app.innerHTML = `${floats()}<div class="card">${img(u[1],'girl')}<h1>${unit}</h1><p>وش تبين تلعبين؟</p>
-    <button class="alt new" id="a">اختاري الإجابة</button><button class="alt guest" id="b">صح أو خطأ</button><button class="link" id="back">رجوع</button></div>`;
-  document.getElementById('a').onclick = () => quiz(unit);
-  document.getElementById('b').onclick = () => quiz(unit, true);
-  document.getElementById('back').onclick = home;
+  view(`<div class="card">${img(u[1],'big')}<h1>${unit}</h1><p>وش تبين تلعبين؟</p>
+    <button class="alt new" data-g="mc">اختاري الإجابة</button><button class="alt guest" data-g="tf">صح أو خطأ</button>
+    <button class="alt pink" data-g="match">وصلي الإجابة</button><button class="alt sun" data-g="order">رتبي</button>
+    <button class="alt violet" data-g="boss">زعيم الوحدة</button><button class="link" id="back">رجوع</button></div>`);
+  on('[data-g]', b => ({mc:() => quiz(unit), tf:() => quiz(unit,'tf'), match:() => matchGame(unit), order:() => orderGame(unit), boss:() => quiz(unit,'boss')})[b.dataset.g]());
+  $('back').onclick = home;
 }
 
-function quiz(unit, tf){
-  let set = shuffle(questions.filter(q => q.unit === unit)).slice(0,5);
-  if (tf) set = set.map(q => { const yes = Math.random() < .5, shown = yes ? q.options[q.answer] : shuffle(q.options.filter((o,k) => k !== q.answer))[0];
-    return { q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain}` }; });
-  let i = 0, right = 0;
+function finish(title, text, pts){
+  view(`<div class="card">${img('1f3c6','big')}<h1>${title}</h1><p>${text} وكسبتي ${ar(pts)} نقطة</p><button class="go" id="h">الرئيسية</button></div>`);
+  $('h').onclick = home;
+}
+
+function quiz(unit, mode){
+  let set = mode === 'rev' ? bank().filter(q => user.wrong?.[q.id]) : bank().filter(q => q.unit === unit);
+  set = shuffle(set).slice(0, mode === 'boss' ? 8 : 5);
+  if (!set.length) return toast('ما فيه أسئلة لهذا الدرس');
+  if (mode === 'tf') set = set.map(q => { const yes = Math.random() < .5, shown = yes ? q.options[q.answer] : shuffle(q.options.filter((o,k) => k !== q.answer))[0];
+    return { id:q.id, q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain || ''}` }; });
+  let i = 0, right = 0, hearts = 3;
   const show = () => {
     const q = set[i];
-    app.innerHTML = `<div class="card"><p>${unit} — سؤال ${ar(i+1)} من ${ar(set.length)}</p><h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
+    view(`<div class="card">${mode === 'boss' ? `${img('1f409','big')}<div class="bar"><s style="width:${100 - right/6*100}%"></s></div><p>${Array(hearts).fill(img('2764-fe0f','mini')).join('')}</p>` : ''}
+      <p>${esc(mode === 'rev' ? 'مراجعة أخطائي' : unit)} — سؤال ${ar(i+1)} من ${ar(set.length)}</p><h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
       ${q.options.map((o,k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}
-      <p id="x"></p><button class="go" id="next" hidden>التالي</button><br><button class="link" id="back">رجوع</button></div>`;
+      <p id="x"></p><button class="go" id="next" hidden>التالي</button><br><button class="link" id="back">رجوع</button></div>`);
+    $('say').onclick = () => speak(mode === 'tf' ? q.q : `${q.q} ${q.options.join('، ')}`);
     const opts = app.querySelectorAll('.opt');
-    document.getElementById('say').onclick = () => speak(tf ? q.q : `${q.q} ${q.options.join('، ')}`);
-    opts.forEach(b => b.onclick = () => {
+    on('.opt', b => {
       const ok = +b.dataset.k === q.answer;
       opts.forEach(o => o.disabled = true); beep(ok); if (ok) confetti();
-      opts[q.answer].classList.add('ok'); if (!ok) b.classList.add('no'); else { right++; user.points += 10; persist(); }
-      document.getElementById('x').textContent = (ok ? 'أحسنتِ! ' : 'حاولي تتذكرين: ') + q.explain;
-      document.getElementById('next').hidden = false;
+      opts[q.answer].classList.add('ok'); user.wrong ||= {};
+      if (ok) { right++; user.points += 10; delete user.wrong[q.id]; }
+      else { b.classList.add('no'); hearts--; user.wrong[q.id] = (user.wrong[q.id] || 0) + 1; }
+      persist();
+      $('x').textContent = (ok ? 'أحسنتِ! ' : 'حاولي تتذكرين: ') + (q.explain || '');
+      $('next').hidden = false;
     });
-    document.getElementById('next').onclick = () => ++i < set.length ? show() : done();
-    document.getElementById('back').onclick = home;
+    $('next').onclick = () => (mode === 'boss' && (hearts <= 0 || right >= 6)) || ++i >= set.length ? done() : show();
+    $('back').onclick = home;
   };
   const done = () => {
-    const n = right===5 ? 3 : right>=3 ? 2 : right ? 1 : 0;
-    if (n > (user.stars?.[unit]||0)) { (user.stars ||= {})[unit] = n; persist(); }
-    if (n === 3) confetti();
-    app.innerHTML = `<div class="card">${img('1f3c6','girl')}<h1>${right===set.length?'ممتازة، كلها صح!':'خلصتي التحدي'}</h1>
-      <p>جاوبتي ${ar(right)} من ${ar(set.length)} وكسبتي ${ar(right*10)} نقطة</p><button class="go" id="h">الرئيسية</button></div>`;
-    document.getElementById('h').onclick = home;
+    if (mode === 'boss') { const win = right >= 6; if (win) { user.points += 50; persist(); confetti(); }
+      return finish(win ? 'هزمتي الزعيم!' : 'الزعيم فاز هالمرة', `جاوبتي ${ar(right)} إجابات صح`, right*10 + (win?50:0)); }
+    const n = right === set.length ? 3 : right >= set.length*.6 ? 2 : right ? 1 : 0;
+    if (unit && n > (user.stars?.[unit]||0)) (user.stars ||= {})[unit] = n;
+    if (mode === 'hw') user.hwDone = hw.key;
+    persist(); if (n === 3) confetti();
+    finish(n === 3 ? 'ممتازة، كلها صح!' : 'خلصتي التحدي', `جاوبتي ${ar(right)} من ${ar(set.length)}`, right*10);
   };
   show();
 }
 
-(async () => {
-  try {
-    questions = window.QUESTIONS || await (await fetch('data/questions.json')).json();
-    store = window.FIREBASE_CONFIG ? await fireStore(window.FIREBASE_CONFIG) : localStore();
-    user = await store.current();
-    user ? (CHARS.includes(user.char) ? home() : charScreen()) : authScreen();
-  } catch { app.innerHTML = '<div class="card">تعذر تحميل المنصة، تأكدي من الإنترنت وحدثي الصفحة</div>'; }
-})();
-})();
+function matchGame(unit){
+  const set = [];
+  for (const q of shuffle(bank().filter(q => q.unit === unit))) if (set.length < 4 && !set.some(s => s.options[s.answer] === q.options[q.answer])) set.push(q);
+  let sel = null, left = set.length, tries = 0;
+  view(`<div class="card"><h1>وصلي كل سؤال بإجابته</h1><p>اضغطي السؤال، وبعدين إجابته</p><div class="match"><div>${set.map((q,i) => `<button class="opt" data-q="${i}">${esc(q.q)}</button>`).join('')}</div>
+    <div>${shuffle(set.map((q,i) => i)).map(i => `<button class="opt" data-a="${i}">${esc(set[i].options[set[i].answer])}</button>`).join('')}</div></div><button class="link" id="back">رجوع</button></div>`);
+  $('back').onclick = home;
+  on('[data-q]', b => { app.querySelectorAll('[data-q]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = b; });
+  on('[data-a]', b => {
+    if (!sel) return toast('اختاري السؤال أول');
+    const ok = sel.dataset.q === b.dataset.a; tries++; beep(ok);
+    if (!ok) { b.classList.add('no'); return setTimeout(() => b.classList.remove('no'), 600); }
+    for (const x of [sel,b]) { x.classList.remove('sel'); x.classList.add('ok'); x.disabled = true; }
+    sel = null; user.points += 10; persist();
+    if (!--left) { confetti(); setTimeout(() => finish('وصلتيها كلها!', `بعدد ${ar(tries)} محاولات`, set.length*10), 700); }
+  });
+}
+
+function orderGame(unit){
+  const [title, seq] = shuffle(SEQS[unit])[0]; let next = 0, miss = 0;
+  view(`<div class="card"><h1>${title}</h1><p>اضغطي بالترتيب من الأول</p><ol id="done"></ol>${shuffle(seq).map(s => `<button class="opt">${s}</button>`).join('')}<button class="link" id="back">رجوع</button></div>`);
+  $('back').onclick = home;
+  on('.opt', b => {
+    const ok = b.textContent === seq[next]; beep(ok);
+    if (!ok) { miss++; b.classList.add('no'); return setTimeout(() => b.classList.remove('no'), 600); }
+    b.remove(); $('done').insertAdjacentHTML('beforeend', `<li>${seq[next++]}</li>`);
+    if (next === seq.length) { const pts = miss ? 20 : 30; user.points += pts; persist(); confetti(); setTimeout(() => finish('ترتيب صحيح!', `${miss ? `بعدد ${ar(miss)} أخطاء` : 'بدون أي خطأ'}`, pts), 900); }
+  });
+}
+
+async function boardScreen(){
+  view(`<div class="card"><p>لحظة...</p></div>`);
+  let rows; try { rows = (await store.list('board')).sort((a,b) => b.points - a.points).slice(0,10); } catch { home(); return toast('تعذر تحميل اللوحة'); }
+  view(`<div class="card">${img('1f451','big')}<h1>لوحة الشرف</h1>${rows.map((r,i) => `<div class="row">${ar(i+1)} ${face(r.char,'av')}<b>${esc(r.name)}</b><span>${ar(r.points)} نقطة</span></div>`).join('') || '<p>لسا ما فيه أحد</p>'}<button class="go" id="h">الرئيسية</button></div>`);
+  $('h').onclick = home;
+}
