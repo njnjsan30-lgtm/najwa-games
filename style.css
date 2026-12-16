@@ -102,3 +102,6 @@ select.small{width:auto;margin:0;font-size:13px;padding:2px 6px}
 .pin{all:unset;position:absolute;right:-6px;top:calc(50% - 16px);z-index:2;border-style:solid;border-width:16px 30px 16px 0;border-color:transparent #ff3d6e transparent transparent}
 .qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:12px 0}.qr{border:3px dashed #7a5cff;border-radius:18px;padding:10px;break-inside:avoid}.qr svg{width:100%;height:auto}.qr b,.qr small{display:block}.qr small{font-size:11px}
 @media print{header,#back,#purse,.toast{display:none!important}.card{box-shadow:none}}
+
+.lesson{background:#fff7c8;border-radius:20px;padding:12px 16px;margin:10px 0;line-height:1.9}.lesson b{font-size:18px;font-weight:900}
+.qpic{display:block;max-width:100%;max-height:260px;margin:8px auto;border-radius:18px}.qicon{width:130px;height:130px}.qboard{max-width:240px}.qboard .spot{display:flex;align-items:center;justify-content:center;background:#fff0a0}

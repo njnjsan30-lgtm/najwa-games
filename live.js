@@ -5,7 +5,7 @@ const unitOptions = () => `<option value="">كل الدروس</option>${UNITS.ma
 const SECONDS = 20;
 async function createRoom(unit, mode, opts = {}){
   const code = String(Math.floor(1000 + Math.random()*9000));
-  const qs = shuffle(bank().filter(q => !unit || q.unit === unit)).slice(0,8).map(mix).map(q => ({q:q.q, options:q.options, answer:q.answer, explain:q.explain || ''}));
+  const qs = shuffle(bank().filter(q => !unit || q.unit === unit)).slice(0,8).map(mix).map(q => ({q:q.q, options:q.options, answer:q.answer, explain:q.explain || '', ...(q.img && {img:q.img}), ...(q.dia && {dia:{0:q.dia[0],1:q.dia[1]}}), ...(q.pic && {pic:q.pic})}));
   if (!qs.length) return toast('ما فيه أسئلة');
   try {
     for (const p of await store.list(`rooms/${code}/players`).catch(() => [])) if (p.id === uid) await store.del(`rooms/${code}/players/${uid}`);
@@ -60,7 +60,7 @@ function hostRoom(code){
     const board = () => room.race ? raceTrack(ps, room, last) : scoreRows(ps, room.mode);
     redraw(`<div class="card">${room.state === 'lobby' ? `<h1>رمز التحدي</h1><div class="code">${code}</div><p>دخلوا: ${ar(ps.length)}</p><div>${ps.map(p => `<span class="chip">${face(p.char,'av')}${esc(p.name)}</span>`).join('')}</div><button class="go" id="start">ابدئي</button>`
       : room.state === 'end' ? `${img('1f3c6','big')}<h1>النتيجة</h1>${room.race ? raceTrack(ps, room, last) : ''}${scoreRows(ps, room.mode)}`
-      : `${room.timer && room.state === 'q' ? clockHtml(start + 1500) : ''}<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)} — الرمز ${code}</p><h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<div class="opt ${room.state === 'reveal' && k === q.answer ? 'ok' : ''}">${esc(o)}</div>`).join('')}
+      : `${room.timer && room.state === 'q' ? clockHtml(start + 1500) : ''}<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)} — الرمز ${code}</p>${qArt(q)}<h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<div class="opt ${room.state === 'reveal' && k === q.answer ? 'ok' : ''}">${esc(o)}</div>`).join('')}
         <p>${room.state === 'reveal' ? esc(q.explain) : `جاوبوا ${ar(answered)} من ${ar(ps.length)}`}</p>
         ${room.state === 'reveal' ? board() + '<button class="go" id="next">التالي</button>' : (room.race ? board() : '') + '<button class="go" id="reveal">اكشفي الإجابة</button>'}`}
       <br><button class="link" id="h">خروج</button></div>`);
@@ -102,7 +102,7 @@ async function joinRoom(code){
       ${host ? `<p>${ps.length < 2 ? 'عطي صديقتك الرمز' : 'صديقتك دخلت'}</p>${ps.length === 2 ? '<button class="go" id="start">ابدئي</button>' : ''}` : '<p>انتظري البداية</p>'}`;
     else if (room.state === 'end') { body = `${img('1f3c6','big')}<h1>النتيجة</h1>${scoreRows(ps, room.mode)}`;
       if (!paid) { paid = true; award(Math.round(me.score/10)); persist(); confetti(); } }
-    else body = `${room.timer && room.state === 'q' && !done ? clockHtml(start) : ''}${room.state === 'reveal' ? `<div class="buddy ${done && me.choice === q.answer ? 'happy' : 'sad'}">${face(me.char,'girl')}</div>` : ''}<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)}</p><h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<button class="opt ${room.state === 'reveal' ? (k === q.answer ? 'ok' : done && me.choice === k ? 'no' : '') : done && me.choice === k ? 'sel' : ''}" data-k="${k}" ${done || late || room.state === 'reveal' ? 'disabled' : ''}>${esc(o)}</button>`).join('')}
+    else body = `${room.timer && room.state === 'q' && !done ? clockHtml(start) : ''}${room.state === 'reveal' ? `<div class="buddy ${done && me.choice === q.answer ? 'happy' : 'sad'}">${face(me.char,'girl')}</div>` : ''}<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)}</p>${qArt(q)}<h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<button class="opt ${room.state === 'reveal' ? (k === q.answer ? 'ok' : done && me.choice === k ? 'no' : '') : done && me.choice === k ? 'sel' : ''}" data-k="${k}" ${done || late || room.state === 'reveal' ? 'disabled' : ''}>${esc(o)}</button>`).join('')}
       <p>${room.state === 'reveal' ? esc(q.explain) : done ? 'وصلت إجابتك' : ''}</p>
       ${host && room.state === 'q' && done && ps.every(p => p.last === room.idx) ? '<button class="go" id="reveal">اكشفي الإجابة</button>' : ''}
       ${host && room.state === 'reveal' ? '<button class="go" id="next">التالي</button>' : ''}`;

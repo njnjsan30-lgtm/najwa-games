@@ -58,6 +58,7 @@ function toast(t){ const e = document.createElement('div'); e.className = 'toast
 function beep(ok){ if (muted) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)();
   (ok ? [660,880,1175] : [300,220]).forEach((f,i) => { const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.11;
     o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.18); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.2); }); } catch {} }
+const heard = new Set();
 let voice = {}, turn = 0, greeted = false; const player = new Audio();
 function hush(){ turn++; player.pause(); try { speechSynthesis.cancel(); } catch {} }
 function device(text){ try { const u=new SpeechSynthesisUtterance(text); u.lang='ar-SA'; speechSynthesis.speak(u); } catch {} }
@@ -171,11 +172,12 @@ function home(){
 
 function pick(unit){
   const u = UNITS.find(x => x[0] === unit);
-  view(`<div class="card">${img(u[1],'big')}<h1>${unit}</h1><p>وش تبين تلعبين؟</p>
+  view(`<div class="card">${img(u[1],'big')}<h1>${unit}</h1><div class="lesson"><b>قبل ما تلعبين</b><p>${lessonOf(unit)}</p><button class="mini-b" id="les">اسمعي الشرح</button></div><p>وش تبين تلعبين؟</p>
     <button class="alt new" data-g="mc">اختاري الإجابة</button><button class="alt guest" data-g="tf">صح أو خطأ</button>
     <button class="alt pink" data-g="match">وصلي الإجابة</button><button class="alt sun" data-g="order">رتبي</button>
     <button class="alt violet" data-g="boss">زعيم الوحدة</button>${diagramsOf(unit).length ? '<button class="alt new" data-g="parts">سمي الأجزاء</button>' : ''}<br><button class="link" id="back">رجوع</button></div>`);
-  theme(unit); say(unit, 'وش تبين تلعبين؟');
+  theme(unit); $('les').onclick = () => speak(lessonOf(unit));
+  if (heard.has(unit)) say(unit, 'وش تبين تلعبين؟'); else { heard.add(unit); say(unit, lessonOf(unit)); }
   on('[data-g]', b => ({mc:() => quiz(unit), tf:() => quiz(unit,'tf'), match:() => matchGame(unit), order:() => orderGame(unit), boss:() => quiz(unit,'boss'), parts:() => partsGame(unit)})[b.dataset.g]());
   $('back').onclick = home;
 }
@@ -191,13 +193,13 @@ function quiz(unit, mode){
   set = fresh(set).slice(0, mode === 'boss' ? 8 : 5);
   if (!set.length) return toast('ما فيه أسئلة لهذا الدرس');
   if (mode === 'tf') set = set.map(q => { const yes = Math.random() < .5, shown = yes ? q.options[q.answer] : shuffle(q.options.filter((o,k) => k !== q.answer))[0];
-    return { id:q.id, parts:[q.q, 'الإجابة', shown], after:['الجواب الصحيح', q.options[q.answer], ...(q.explain ? [q.explain] : [])], q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain || ''}` }; });
+    return { id:q.id, unit:q.unit, img:q.img, dia:q.dia, pic:q.pic, parts:[q.q, 'الإجابة', shown], after:['الجواب الصحيح', q.options[q.answer], ...(q.explain ? [q.explain] : [])], q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain || ''}` }; });
   else set = set.map(mix);
   let i = 0, right = 0, hearts = 3, earned = 0;
   const show = () => {
     const q = set[i];
     view(`<div class="card">${mode === 'boss' ? `<div class="boss" id="boss">${img('1f409','big')}</div><div class="bar"><s style="width:${100 - right/6*100}%"></s></div><p>${Array(hearts).fill(img('2764-fe0f','mini')).join('')}</p>` : ''}
-      ${buddy()}<p>${esc(mode === 'rev' ? 'مراجعة أخطائي' : unit)} — سؤال ${ar(i+1)} من ${ar(set.length)}</p><h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
+      ${buddy()}<p>${esc(mode === 'rev' ? 'مراجعة أخطائي' : unit)} — سؤال ${ar(i+1)} من ${ar(set.length)}</p>${qArt(q)}<h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
       ${q.options.map((o,k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}
       <p id="x"></p><button class="go" id="next" hidden>التالي</button><br><button class="link" id="back">رجوع</button></div>`);
     theme(q.unit || unit);
@@ -236,7 +238,7 @@ function quiz(unit, mode){
 
 function matchGame(unit){
   const set = [];
-  for (const q of fresh(bank().filter(q => q.unit === unit))) if (set.length < 4 && !set.some(s => s.options[s.answer] === q.options[q.answer])) set.push(q);
+  for (const q of fresh(bank().filter(q => q.unit === unit && !hasArt(q)))) if (set.length < 4 && !set.some(s => s.options[s.answer] === q.options[q.answer])) set.push(q);
   let sel = null, left = set.length, tries = 0, earned = 0;
   view(`<div class="card">${buddy()}<h1>وصلي كل سؤال بإجابته</h1><p>اضغطي السؤال، وبعدين إجابته</p><div class="match"><div>${set.map((q,i) => `<button class="opt" data-q="${i}">${esc(q.q)}</button>`).join('')}</div>
     <div>${shuffle(set.map((q,i) => i)).map(i => `<button class="opt" data-a="${i}">${esc(set[i].options[set[i].answer])}</button>`).join('')}</div></div><button class="link" id="back">رجوع</button></div>`);

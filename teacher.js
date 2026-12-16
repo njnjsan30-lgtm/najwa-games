@@ -52,10 +52,21 @@ function tLive(){
   $('mk').onclick = () => createRoom($('u').value, $('m').value, {timer:$('tm').checked, race:$('rc').checked});
 }
 
+// تصغير الصورة قبل الحفظ
+async function shrink(file){
+  const url = URL.createObjectURL(file), i = new Image();
+  await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = url; });
+  const k = Math.min(1, 520 / Math.max(i.width, i.height)), c = document.createElement('canvas');
+  c.width = Math.round(i.width*k); c.height = Math.round(i.height*k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(i,0,0,c.width,c.height);
+  URL.revokeObjectURL(url); return c.toDataURL('image/jpeg', .72);
+}
+
 const tQuestions = safe(async () => {
   await loadShared();
   tShell(`أسئلتك: ${ar(custom.length)} — الأساسية: ${ar(base.length)}`, `<h2>أضيفي أسئلة</h2><select id="u">${UNITS.map(u => `<option>${u[0]}</option>`).join('')}</select>
     <p>كل سؤال في سطر، بهذا الترتيب:<br><b>السؤال | الإجابة الصحيحة | خطأ | خطأ | خطأ</b></p><textarea id="t" rows="6"></textarea><button class="go" id="add">أضيفي</button>
+    <h2>سؤال بصورة</h2><p>اختاري صورة بدون وجوه أو أسماء طالبات</p><input id="f" type="file" accept="image/*"><input id="pq" placeholder="السؤال" maxlength="120"><input id="pc" placeholder="الإجابة الصحيحة" maxlength="60">${[1,2,3].map(k => `<input id="pw${k}" placeholder="إجابة خطأ${k > 1 ? ' (اختياري)' : ''}" maxlength="60">`).join('')}<button class="go" id="addp">أضيفي السؤال بالصورة</button>
     ${custom.map(q => `<div class="row"><b>${esc(q.q)}</b><span>${esc(q.options[q.answer])}</span><button class="mini-b red" data-del="${esc(q.id)}">حذف</button></div>`).join('')}`);
   $('add').onclick = safe(async () => {
     const lines = $('t').value.split('\n').map(l => l.trim()).filter(Boolean), unit = $('u').value;
@@ -64,6 +75,15 @@ const tQuestions = safe(async () => {
     if (!rows.length || bad >= 0) return toast(rows.length ? `راجعي السطر ${ar(bad+1)}` : 'اكتبي سؤال أول');
     for (const [k,[q,c,...w]] of rows.entries()) { const options = shuffle([c,...w]);
       await store.set(`questions/c${Date.now()}_${k}`, {unit, q, options, answer:options.indexOf(c), explain:''}); }
+    toast('انضافت'); tQuestions();
+  });
+  $('addp').onclick = safe(async () => {
+    const file = $('f').files[0], q = $('pq').value.trim(), c = $('pc').value.trim(), w = [1,2,3].map(k => $('pw'+k).value.trim()).filter(Boolean);
+    if (!file || !q || !c || !w.length) return toast('اختاري صورة واكتبي السؤال وإجابتين على الأقل');
+    if (new Set([c,...w]).size !== w.length+1) return toast('فيه إجابتين متشابهة');
+    let pic; try { pic = await shrink(file); } catch { return toast('ما قدرت أقرأ الصورة، جربي صورة ثانية'); }
+    const options = shuffle([c,...w]);
+    await store.set(`questions/c${Date.now()}`, {unit:$('u').value, q, options, answer:options.indexOf(c), explain:'', pic});
     toast('انضافت'); tQuestions();
   });
   on('[data-del]', safe(async b => { await store.del(`questions/${b.dataset.del}`); tQuestions(); }));
