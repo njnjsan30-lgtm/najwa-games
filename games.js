@@ -89,7 +89,7 @@ function partsGame(unit){
     <div class="tags">${shuffle(d.spots.map((s,i) => i)).map(i => `<button class="tag" data-t="${i}">${d.spots[i][0]}</button>`).join('')}</div><button class="link" id="back">رجوع</button></div>`);
   theme(unit); $('back').onclick = home; say('اسحبي كل اسم لمكانه');
   const place = (tag, spot) => {
-    const ok = tag.dataset.t === spot.dataset.s; beep(ok); react(ok);
+    const ok = tag.dataset.t === spot.dataset.s; beep(ok); react(ok); track(ok);
     if (!ok) { miss++; tag.classList.add('no'); return setTimeout(() => tag.classList.remove('no'), 600); }
     spot.textContent = d.spots[spot.dataset.s][0]; spot.classList.add('ok'); spot.disabled = true; tag.remove(); sel = null; earned += award(5); persist();
     if (!--left) { celebrate(); setTimeout(() => finish('سميتي كل الأجزاء!', miss ? `بعدد ${ar(miss)} أخطاء` : 'بدون أي خطأ', earned), 1200); }

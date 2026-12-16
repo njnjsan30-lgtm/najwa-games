@@ -33,15 +33,23 @@ function award(n){
   const day = Math.floor((Date.now() + 3*3600e3) / 864e5);
   if (user.day !== day) { user.day = day; user.today = 0; }
   const got = Math.max(0, Math.min(n, DAILY - (user.today || 0)));
-  user.today = (user.today || 0) + got; user.points += got;
+  user.today = (user.today || 0) + got; user.points += got; log('p', got);
   if (got) flyPoints(got);
   if (got < n) toast('وصلتي حد نقاط اليوم، كملي لعب وبكرة تنحسب من جديد');
   return got;
 }
+// سجل آخر أسبوعين للتقرير: n إجابات، c صح، p نقاط
+function log(k, v){
+  const day = Math.floor((Date.now() + 3*3600e3) / 864e5); user.log ||= {};
+  const d = user.log[day] ||= {n:0, c:0, p:0}; d[k] += v;
+  for (const x of Object.keys(user.log)) if (day - x > 13) delete user.log[x];
+}
+const track = ok => { log('n', 1); if (ok) log('c', 1); };
 const buddy = () => `<div class="buddy" id="buddy">${avatar()}<b></b></div>`;
 function react(ok){ const e = $('buddy'); if (!e) return; e.className = 'buddy'; void e.offsetWidth; e.className = 'buddy ' + (ok ? 'happy' : 'sad'); e.querySelector('b').textContent = ok ? 'أحسنتِ!' : 'ولا يهمك'; }
 const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => f(b));
-let user = null, uid = null, base = [], custom = [], hw = null, store, muted = (() => { try { return localStorage.getItem('njw-mute') === '1'; } catch { return false; } })(), ac, unsubs = [];
+const cardName = (() => { try { return decodeURIComponent((location.hash.match(/^#u=(.+)$/) || [])[1] || ''); } catch { return ''; } })();
+let user = null, uid = null, base = [], custom = [], hw = null, classes = [], store, muted = (() => { try { return localStorage.getItem('njw-mute') === '1'; } catch { return false; } })(), ac, unsubs = [];
 const bank = () => [...base, ...custom];
 const floats = () => `<div class="float">${['1f680','1f9a0','1f30d','1fac0','1f308','1f52c'].map((c,i)=>img(c,'f'+i)).join('')}</div>`;
 function view(html){ unsubs.forEach(f => f()); unsubs = []; hush(); document.body.style.background = ''; app.className = ''; app.innerHTML = floats() + html; void app.offsetWidth; app.className = 'enter'; scrollTo(0,0); }
@@ -65,14 +73,15 @@ const BADGES = [['1f3af','أول إجابة',u=>u.points>=10],['1f525','٥٠ ن�
 
 async function persist(){
   if (!user || user.guest) return;
-  const {points, stars={}, wrong={}, char=null, hwDone='', spent=0, items=[], acc='', seen={}, day=0, today=0, cards=[], gift=0, chal=0} = user;
-  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone, spent, items, acc, seen, day, today, cards, gift, chal});
-    await store.set(`board/${uid}`, {name:user.name, char, points}); }
+  const {points, stars={}, wrong={}, char=null, hwDone='', spent=0, items=[], acc='', seen={}, day=0, today=0, cards=[], gift=0, chal=0, log: week={}, noteSeen=0} = user;
+  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone, spent, items, acc, seen, day, today, cards, gift, chal, log:week, noteSeen});
+    await store.set(`board/${uid}`, {name:user.name, char, points, cls:user.cls || ''}); }
   catch { toast('ما انحفظت النقاط، تأكدي من الإنترنت'); }
 }
 
 async function loadShared(){
-  try { custom = await store.list('questions'); hw = await store.get('config/class'); } catch { custom = []; hw = null; }
+  try { custom = await store.list('questions'); classes = (await store.get('config/classes'))?.list || []; hw = await store.get('config/class');
+    if (user?.cls && classes.some(c => c.id === user.cls)) { const mine = await store.get(`config/hw_${user.cls}`); if (mine?.unit) hw = mine; } } catch { custom = []; hw = null; classes = []; }
 }
 
 async function enter(name){
@@ -92,6 +101,7 @@ function authScreen(signup=false){
     ${signup ? '<p>لا تكتبين اسمك الكامل ولا رقم جوالك</p>' : ''}
     <p class="err" id="e"></p><button class="go" id="ok">${signup?'سجليني':'دخول'}</button>
     <button class="alt new" id="sw">${signup?'عندي حساب':'حساب جديد'}</button><button class="alt guest" id="guest">دخول كضيفة</button></div>`);
+  if (cardName && !signup) { $('n').value = cardName; $('p').focus(); }
   $('sw').onclick = () => authScreen(!signup);
   $('guest').onclick = () => { user = {name:'ضيفة',points:0,char:'g1',guest:true}; custom = []; hw = null; home(); };
   $('ok').onclick = async () => {
@@ -104,6 +114,18 @@ function authScreen(signup=false){
     catch(e){ if ($('e')) { $('e').textContent = typeof e === 'string' ? e : 'صار خطأ، حاولي مرة ثانية'; $('ok').disabled = false; } }
   };
   $('p').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
+}
+
+const AWARDS = {'1f31f':'نجمة التميز', '1f4aa':'المجتهدة', '1f52c':'العالمة الصغيرة', '1f91d':'المتعاونة'};
+function passwordScreen(back){
+  view(`<div class="card form">${img('1f512','big')}<h1>تغيير الرقم السري</h1><input id="o" type="password" placeholder="الرقم الحالي" autocomplete="current-password"><input id="w" type="password" placeholder="الرقم الجديد (6 خانات أو أكثر)" autocomplete="new-password"><p class="err" id="e"></p><button class="go" id="ok">احفظ</button><br><button class="link" id="back">رجوع</button></div>`);
+  $('back').onclick = back;
+  $('ok').onclick = async () => {
+    if ($('w').value.length < 6) return $('e').textContent = 'الرقم الجديد 6 خانات على الأقل';
+    $('ok').disabled = true;
+    try { await store.changePassword($('o').value, $('w').value); back(); toast('تغير الرقم السري'); }
+    catch(e){ if ($('e')) { $('e').textContent = typeof e === 'string' ? e : 'صار خطأ'; $('ok').disabled = false; } }
+  };
 }
 
 async function logout(){ if (!user?.guest) await store.logout(); user = null; authScreen(); }
@@ -122,14 +144,17 @@ function home(){
   view(`<header>${img('1f9ea')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div><span class="p">${img('2b50')}${ar(user.points)}</span></header>
   <section class="h">${avatar()}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}<br><small>${user.chal === day ? 'أخذتي مكافأة اليوم' : 'المكافأة: ٢٠ نقطة وبطاقة'}</small></p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
   <div class="lv"><b>المستوى ${ar(level)}</b><div class="bar"><s style="width:${got}%"></s></div><small>باقي ${ar(100-got)} نقطة</small></div>
+  ${user.note && user.note.at !== user.noteSeen ? `<button class="hw note" id="note">${img(user.note.badge || '1f48c')}<span><b>رسالة من المعلمة</b><small>${esc(user.note.text)}</small><small>اضغطي إذا قريتيها</small></span></button>` : ''}
   ${hw?.unit ? `<button class="hw" id="hw">${img('1f4dd')}<span><b>واجب المعلمة: ${esc(hw.unit)}</b><small>${user.hwDone===hw.key ? 'خلصتيه، أحسنتِ!' : 'آخر موعد: ' + esc(hw.due || 'مفتوح')}</small></span></button>` : ''}
   ${user.gift === day ? '' : `<button class="hw gift" id="box">${img('1f381')}<span><b>هدية اليوم وصلت</b><small>اضغطي وافتحيها</small></span></button>`}
   <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`],['map','1f5fa-fe0f','خريطتي'],['album','1f4d4','بطاقاتي'],['lab','1f52c','المختبر'],['shop','1f6cd-fe0f','المتجر'],['plant','1f331','نبتتي']].map(([id,c,n],i) =>
     `<button class="c" id="${id}" style="--a:#fff;--b:${UNITS[(i+4)%8][3]};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b></button>`).join('')}</div>
   <h2>اختاري مغامرتك</h2><div class="g">${UNITS.map(([n,c,a,b],i) =>
     `<button class="c" data-u="${i}" style="--a:${a};--b:${b};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b><em>${[0,1,2].map(k=>`<span class="${k<(user.stars?.[n]||0)?'':'off'}">${img('2b50')}</span>`).join('')}</em></button>`).join('')}</div>
-  <h2>أوسمتي</h2><div class="badges">${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
-  <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button><button class="link" id="out">خروج</button></p>`);
+  <h2>أوسمتي</h2><div class="badges">${(user.awards||[]).map(k => AWARDS[k] ? `<div>${img(k)}<small>${AWARDS[k]}</small></div>` : '').join('')}${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
+  <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button>${user.guest ? '' : '<button class="link" id="pw">تغيير الرقم السري</button>'}<button class="link" id="out">خروج</button></p>`);
+  if ($('pw')) $('pw').onclick = () => passwordScreen(home);
+  if ($('note')) $('note').onclick = () => { user.noteSeen = user.note.at; persist(); home(); };
   if (!greeted) { greeted = true; say('هلا فيك في منصة الألعاب'); }
   $('daily').onclick = () => quiz(today[0], 'daily');
   if ($('box')) $('box').onclick = openBox; $('album').onclick = albumScreen;
@@ -182,7 +207,7 @@ function quiz(unit, mode){
     on('.opt', b => {
       const ok = +b.dataset.k === q.answer;
       opts.forEach(o => o.disabled = true); beep(ok); if (ok) confetti();
-      opts[q.answer].classList.add('ok'); user.wrong ||= {}; seen(q.id); react(ok);
+      opts[q.answer].classList.add('ok'); user.wrong ||= {}; seen(q.id); react(ok); track(ok);
       if (ok) { right++; earned += award(10); delete user.wrong[q.id]; }
       else { b.classList.add('no'); hearts--; user.wrong[q.id] = (user.wrong[q.id] || 0) + 1; }
       if ($('boss')) { $('boss').className = 'boss ' + (ok ? 'hit' : 'roar'); app.querySelector('.bar s').style.width = `${Math.max(0, 100 - right/6*100)}%`;
@@ -219,7 +244,7 @@ function matchGame(unit){
   on('[data-q]', b => { app.querySelectorAll('[data-q]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = b; });
   on('[data-a]', b => {
     if (!sel) return toast('اختاري السؤال أول');
-    const ok = sel.dataset.q === b.dataset.a; tries++; beep(ok); react(ok);
+    const ok = sel.dataset.q === b.dataset.a; tries++; beep(ok); react(ok); track(ok);
     if (!ok) { b.classList.add('no'); return setTimeout(() => b.classList.remove('no'), 600); }
     for (const x of [sel,b]) { x.classList.remove('sel'); x.classList.add('ok'); x.disabled = true; }
     seen(set[b.dataset.a].id); sel = null; earned += award(10); persist();
@@ -239,9 +264,9 @@ function orderGame(unit){
   });
 }
 
-async function boardScreen(){
+async function boardScreen(all = false){
   view(`<div class="card"><p>لحظة...</p></div>`);
-  let rows; try { rows = (await store.list('board')).sort((a,b) => b.points - a.points).slice(0,10); } catch { home(); return toast('تعذر تحميل اللوحة'); }
-  view(`<div class="card">${img('1f451','big')}<h1>لوحة الشرف</h1>${rows.map((r,i) => `<div class="row">${ar(i+1)} ${face(r.char,'av')}<b>${esc(r.name)}</b><span>${ar(r.points)} نقطة</span></div>`).join('') || '<p>لسا ما فيه أحد</p>'}<button class="go" id="h">الرئيسية</button></div>`);
-  $('h').onclick = home;
+  let rows; try { rows = (await store.list('board')).filter(r => all || !user.cls || r.cls === user.cls).sort((a,b) => b.points - a.points).slice(0,10); } catch { home(); return toast('تعذر تحميل اللوحة'); }
+  view(`<div class="card">${img('1f451','big')}<h1>لوحة الشرف</h1>${user.cls ? `<button class="link" id="all">${all ? 'فصلي فقط' : 'كل الفصول'}</button>` : ''}${rows.map((r,i) => `<div class="row">${ar(i+1)} ${face(r.char,'av')}<b>${esc(r.name)}</b><span>${ar(r.points)} نقطة</span></div>`).join('') || '<p>لسا ما فيه أحد</p>'}<button class="go" id="h">الرئيسية</button></div>`);
+  $('h').onclick = home; if ($('all')) $('all').onclick = () => boardScreen(!all);
 }

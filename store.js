@@ -18,6 +18,7 @@ function localStore(){
     async current(){ uid = load().me || null; return uid; },
     async logout(){ me(null); },
     isTeacher: () => uid === TEACHER,
+    async changePassword(old, pass){ const d = load(); if (d.auth?.[uid] !== old) throw 'الرقم السري الحالي غير صحيح'; d.auth[uid] = pass; save(d); },
     async get(p){ return get(p); }, async list(c){ return list(c); },
     async set(p,v){ put(p,v); }, async patch(p,v){ put(p, {...get(p), ...v}); }, async del(p){ put(p,null); },
     watch(p, cb){ let last; const f = () => { const v = isDoc(p) ? get(p) : list(p), s = JSON.stringify(v); if (s !== last){ last = s; cb(v); } }; subs.add(f); f(); return () => subs.delete(f); }
@@ -37,6 +38,8 @@ async function fireStore(cfg){
     async current(){ await auth.authStateReady(); return auth.currentUser?.uid || null; },
     async logout(){ await Au.signOut(auth); },
     isTeacher: () => auth.currentUser?.email === mailOf(TEACHER),
+    async changePassword(old, pass){ try { await Au.reauthenticateWithCredential(auth.currentUser, Au.EmailAuthProvider.credential(auth.currentUser.email, old)); await Au.updatePassword(auth.currentUser, pass); }
+      catch(e){ throw e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' ? 'الرقم السري الحالي غير صحيح' : msg(e); } },
     async get(p){ return (await F.getDoc(F.doc(db,p))).data() || null; },
     async list(c){ return rows(await F.getDocs(F.collection(db,c))); },
     async set(p,v){ await F.setDoc(F.doc(db,p), v); },
