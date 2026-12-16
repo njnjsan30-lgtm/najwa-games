@@ -4,7 +4,7 @@ const unitOptions = () => `<option value="">كل الدروس</option>${UNITS.ma
 
 async function createRoom(unit, mode){
   const code = String(Math.floor(1000 + Math.random()*9000));
-  const qs = shuffle(bank().filter(q => !unit || q.unit === unit)).slice(0,8).map(q => ({q:q.q, options:q.options, answer:q.answer, explain:q.explain || ''}));
+  const qs = shuffle(bank().filter(q => !unit || q.unit === unit)).slice(0,8).map(mix).map(q => ({q:q.q, options:q.options, answer:q.answer, explain:q.explain || ''}));
   if (!qs.length) return toast('ما فيه أسئلة');
   try {
     for (const p of await store.list(`rooms/${code}/players`).catch(() => [])) if (p.id === uid) await store.del(`rooms/${code}/players/${uid}`);
@@ -79,8 +79,8 @@ async function joinRoom(code){
     if (room.state === 'lobby') body = `${face(me.char,'big')}<h1>دخلتي التحدي!</h1><p>الرمز</p><div class="code">${code}</div>${room.mode === 'teams' ? `<p>أنتِ في ${me.team ? 'الفريق الأخضر' : 'الفريق البنفسجي'}</p>` : ''}
       ${host ? `<p>${ps.length < 2 ? 'عطي صديقتك الرمز' : 'صديقتك دخلت'}</p>${ps.length === 2 ? '<button class="go" id="start">ابدئي</button>' : ''}` : '<p>انتظري البداية</p>'}`;
     else if (room.state === 'end') { body = `${img('1f3c6','big')}<h1>النتيجة</h1>${scoreRows(ps, room.mode)}`;
-      if (!paid) { paid = true; user.points += Math.round(me.score/10); persist(); confetti(); } }
-    else body = `<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)}</p><h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<button class="opt ${room.state === 'reveal' ? (k === q.answer ? 'ok' : done && me.choice === k ? 'no' : '') : done && me.choice === k ? 'sel' : ''}" data-k="${k}" ${done || room.state === 'reveal' ? 'disabled' : ''}>${esc(o)}</button>`).join('')}
+      if (!paid) { paid = true; award(Math.round(me.score/10)); persist(); confetti(); } }
+    else body = `${room.state === 'reveal' ? `<div class="buddy ${done && me.choice === q.answer ? 'happy' : 'sad'}">${face(me.char,'girl')}</div>` : ''}<p>سؤال ${ar(room.idx+1)} من ${ar(room.qs.length)}</p><h1>${esc(q.q)}</h1>${q.options.map((o,k) => `<button class="opt ${room.state === 'reveal' ? (k === q.answer ? 'ok' : done && me.choice === k ? 'no' : '') : done && me.choice === k ? 'sel' : ''}" data-k="${k}" ${done || room.state === 'reveal' ? 'disabled' : ''}>${esc(o)}</button>`).join('')}
       <p>${room.state === 'reveal' ? esc(q.explain) : done ? 'وصلت إجابتك' : ''}</p>
       ${host && room.state === 'q' && done && ps.every(p => p.last === room.idx) ? '<button class="go" id="reveal">اكشفي الإجابة</button>' : ''}
       ${host && room.state === 'reveal' ? '<button class="go" id="next">التالي</button>' : ''}`;

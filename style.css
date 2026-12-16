@@ -60,3 +60,10 @@ div.opt{cursor:default}.cert{border:8px double #f5b800}
 .lab{width:100%;max-width:420px}.rise{animation:rise 1.6s linear infinite}.rain{animation:rain 1s linear infinite}
 @keyframes rise{to{transform:translateY(-100px);opacity:0}}@keyframes rain{to{transform:translateY(105px)}}
 .mini-b.sel{background:#fff0a0}
+
+.buddy{display:flex;align-items:center;justify-content:center;gap:10px;min-height:84px}.buddy .girl{width:76px;border:4px solid #d5c5ff;animation:bob 2.4s ease-in-out infinite}.buddy .ava .acc{width:32px;height:32px;top:-12px}
+.buddy b{font-size:18px}.buddy b:empty{display:none}.buddy b{background:#f1ecff;border-radius:18px;padding:4px 16px}
+.buddy.happy .girl{animation:jump .5s ease-out 2;border-color:#57c84d}.buddy.sad .girl{animation:shake .5s ease-in-out;border-color:#ff6f91}
+@keyframes jump{40%{transform:translateY(-22px) scale(1.12) rotate(-6deg)}70%{transform:rotate(6deg)}}@keyframes shake{25%{transform:translateX(-9px) rotate(-7deg)}75%{transform:translateX(9px) rotate(7deg)}}
+.enter>header,.enter>.h,.enter>.lv,.enter>.hw,.enter>h2,.enter>.card:not(.form){animation:enter .35s ease-out backwards}@keyframes enter{from{opacity:0;transform:translateY(24px)}}
+@media(prefers-reduced-motion:reduce){.enter>*,.buddy .girl{animation:none!important}}
