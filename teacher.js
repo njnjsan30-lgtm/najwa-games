@@ -80,6 +80,7 @@ const tReport = safe(async () => {
   try {
     base = window.QUESTIONS || await (await fetch('data/questions.json')).json();
     store = window.FIREBASE_CONFIG ? await fireStore(window.FIREBASE_CONFIG) : localStore();
+    voice = await fetch('audio/index.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     uid = await store.current();
     if (uid) await enter(); else authScreen();
   } catch (e) { console.error(e); app.innerHTML = '<div class="card">تعذر تحميل المنصة، تأكدي من الإنترنت وحدثي الصفحة</div>'; }

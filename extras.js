@@ -60,6 +60,7 @@ function circuitLab(){
     $('t').textContent = closed ? 'افتحي المفتاح' : 'أغلقي المفتاح';
     $('r').textContent = `${M[m][0]}: ${!closed ? 'الدائرة مفتوحة، ما يمر تيار' : lit ? 'موصل للكهرباء، المصباح أضاء' : 'عازل، ما يمر تيار'}`;
     app.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('sel', +b.dataset.m === m));
+    if (closed) say(lit ? 'موصل للكهرباء، المصباح أضاء' : 'عازل، ما يمر تيار');
   };
   $('t').onclick = () => { closed = !closed; beep(closed && M[m][1]); draw(); };
   on('[data-m]', b => { m = +b.dataset.m; draw(); }); draw();
@@ -74,6 +75,7 @@ function waterLab(){
     $('sc').innerHTML = `<svg viewBox="0 0 300 220" class="lab"><rect width="300" height="220" rx="20" fill="#dff3ff"/><circle cx="45" cy="40" r="${k === 0 ? 30 : 22}" fill="#ffd93d"/>
       <path d="M0 180q40-14 75 0t75 0 75 0 75 0v40H0z" fill="#3fa9f5"/>${k ? `<g fill="${k === 2 ? '#9aa8c4' : '#fff'}"><circle cx="140" cy="60" r="25"/><circle cx="175" cy="48" r="32"/><circle cx="212" cy="62" r="24"/><rect x="138" y="58" width="76" height="28" rx="14"/></g>` : ''}
       ${k === 0 ? drops('rise') : k === 2 ? drops('rain') : ''}</svg><h2>${S[k][0]}</h2><p>${S[k][1]}</p>`;
+    say(S[k][0], S[k][1]);
   };
   $('n').onclick = () => { k = (k+1) % 4; draw(); }; draw();
 }
@@ -89,6 +91,6 @@ function mixLab(){
     app.querySelectorAll('[data-x]').forEach(x => x.classList.toggle('sel', +x.dataset.x === m));
   };
   on('[data-x]', b => { m = +b.dataset.x; draw(); });
-  on('[data-w]', b => { const ok = b.dataset.w === M[m][3]; beep(ok); b.classList.add(ok ? 'ok' : 'no'); $('r').textContent = ok ? `صح! ${M[m][4]}` : 'جربي طريقة ثانية'; if (ok) confetti(); });
+  on('[data-w]', b => { const ok = b.dataset.w === M[m][3]; beep(ok); b.classList.add(ok ? 'ok' : 'no'); $('r').textContent = ok ? `صح! ${M[m][4]}` : 'جربي طريقة ثانية'; if (ok) { confetti(); say(M[m][4]); } else say('جربي طريقة ثانية'); });
   draw();
 }

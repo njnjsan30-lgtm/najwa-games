@@ -31,7 +31,7 @@ const scoreRows = (ps, mode) => {
 };
 
 function hostRoom(code){
-  let room = null, ps = [];
+  let room = null, ps = [], heard = -1;
   const path = `rooms/${code}`, set = v => store.patch(path, v).catch(() => toast('تعذر الإرسال'));
   view('<div class="card">لحظة...</div>');
   const draw = () => {
@@ -43,6 +43,7 @@ function hostRoom(code){
         <p>${room.state === 'reveal' ? esc(q.explain) : `جاوبوا ${ar(answered)} من ${ar(ps.length)}`}</p>
         ${room.state === 'reveal' ? scoreRows(ps, room.mode) + '<button class="go" id="next">التالي</button>' : '<button class="go" id="reveal">اكشفي الإجابة</button>'}`}
       <br><button class="link" id="h">خروج</button></div>`);
+    if (room.state === 'q' && heard !== room.idx) { heard = room.idx; say(q.q, ...q.options); }
     if ($('start')) $('start').onclick = () => ps.length ? set({state:'q'}) : toast('ما دخل أحد للحين');
     if ($('reveal')) $('reveal').onclick = () => set({state:'reveal'});
     if ($('next')) $('next').onclick = () => set(room.idx+1 < room.qs.length ? {idx:room.idx+1, state:'q'} : {state:'end'});

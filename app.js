@@ -26,13 +26,21 @@ const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => 
 let user = null, uid = null, base = [], custom = [], hw = null, store, muted = false, ac, unsubs = [];
 const bank = () => [...base, ...custom];
 const floats = () => `<div class="float">${['1f680','1f9a0','1f30d','1fac0','1f308','1f52c'].map((c,i)=>img(c,'f'+i)).join('')}</div>`;
-function view(html){ unsubs.forEach(f => f()); unsubs = []; try { speechSynthesis.cancel(); } catch {} app.innerHTML = floats() + html; scrollTo(0,0); }
+function view(html){ unsubs.forEach(f => f()); unsubs = []; hush(); app.innerHTML = floats() + html; scrollTo(0,0); }
 function redraw(html){ app.innerHTML = floats() + html; }
 function toast(t){ const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 2600); }
 function beep(ok){ if (muted) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)();
   (ok ? [660,880,1175] : [300,220]).forEach((f,i) => { const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.11;
     o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.18); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.2); }); } catch {} }
-function speak(text){ try { speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='ar-SA'; speechSynthesis.speak(u); } catch {} }
+let voice = {}, turn = 0, greeted = false; const player = new Audio();
+function hush(){ turn++; player.pause(); try { speechSynthesis.cancel(); } catch {} }
+function device(text){ try { const u=new SpeechSynthesisUtterance(text); u.lang='ar-SA'; speechSynthesis.speak(u); } catch {} }
+function playParts(parts){ const mine = turn; let k = 0; const next = () => { if (mine !== turn || k >= parts.length) return; const t = parts[k++];
+    if (!voice[t]) { device(t); return next(); } player.src = `audio/${voice[t]}`; player.onended = next; player.play().catch(() => {}); }; next(); }
+// تلقائي: بس إذا فيه تسجيل
+function say(...parts){ hush(); if (!muted && parts.every(t => voice[t])) playParts(parts); }
+// بزر "اسمعي"
+function speak(...parts){ hush(); playParts(parts); }
 function confetti(){ for (let k=0;k<36;k++){ const e=document.createElement('u'); e.style.cssText=`left:${Math.random()*100}%;background:hsl(${k*47},90%,62%);animation-delay:${Math.random()*.4}s`; document.body.append(e); setTimeout(()=>e.remove(),2200); } }
 const BADGES = [['1f3af','أول إجابة',u=>u.points>=10],['1f525','٥٠ نقطة',u=>u.points>=50],['1f4a1','٢٠٠ نقطة',u=>u.points>=200],
   ['1f3c5','درس بثلاث نجوم',u=>Object.values(u.stars||{}).includes(3)],['1f48e','خمسمية نقطة',u=>u.points>=500],['1f947','نجوم كل الدروس',u=>Object.keys(u.stars||{}).length===UNITS.length]];
@@ -83,6 +91,7 @@ function authScreen(signup=false){
 async function logout(){ if (!user?.guest) await store.logout(); user = null; authScreen(); }
 
 function charScreen(){
+  setTimeout(() => say('اختاري شخصيتك'), 0);
   view(`<div class="card"><h1>اختاري شخصيتك</h1><div class="chars">${CHARS.map((c,i) =>
     `<button class="c" data-c="${c}" style="--a:${UNITS[i][2]};--b:${UNITS[i][3]};--d:${i*.1}s"><span>${img(c)}</span></button>`).join('')}</div></div>`);
   on('[data-c]', b => { user.char = b.dataset.c; persist(); home(); });
@@ -102,6 +111,7 @@ function home(){
     `<button class="c" data-u="${i}" style="--a:${a};--b:${b};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b><em>${[0,1,2].map(k=>`<span class="${k<(user.stars?.[n]||0)?'':'off'}">${img('2b50')}</span>`).join('')}</em></button>`).join('')}</div>
   <h2>أوسمتي</h2><div class="badges">${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
   <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button><button class="link" id="out">خروج</button></p>`);
+  if (!greeted) { greeted = true; say('هلا فيك في منصة الألعاب'); }
   $('daily').onclick = () => quiz(today[0]);
   $('ch').onclick = charScreen;
   $('snd').onclick = () => { muted = !muted; home(); };
@@ -120,11 +130,13 @@ function pick(unit){
     <button class="alt new" data-g="mc">اختاري الإجابة</button><button class="alt guest" data-g="tf">صح أو خطأ</button>
     <button class="alt pink" data-g="match">وصلي الإجابة</button><button class="alt sun" data-g="order">رتبي</button>
     <button class="alt violet" data-g="boss">زعيم الوحدة</button><button class="link" id="back">رجوع</button></div>`);
+  say(unit, 'وش تبين تلعبين؟');
   on('[data-g]', b => ({mc:() => quiz(unit), tf:() => quiz(unit,'tf'), match:() => matchGame(unit), order:() => orderGame(unit), boss:() => quiz(unit,'boss')})[b.dataset.g]());
   $('back').onclick = home;
 }
 
 function finish(title, text, pts){
+  setTimeout(() => say(title), 0);
   view(`<div class="card">${img('1f3c6','big')}<h1>${title}</h1><p>${text} وكسبتي ${ar(pts)} نقطة</p><button class="go" id="h">الرئيسية</button></div>`);
   $('h').onclick = home;
 }
@@ -134,7 +146,7 @@ function quiz(unit, mode){
   set = shuffle(set).slice(0, mode === 'boss' ? 8 : 5);
   if (!set.length) return toast('ما فيه أسئلة لهذا الدرس');
   if (mode === 'tf') set = set.map(q => { const yes = Math.random() < .5, shown = yes ? q.options[q.answer] : shuffle(q.options.filter((o,k) => k !== q.answer))[0];
-    return { id:q.id, q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain || ''}` }; });
+    return { id:q.id, parts:[q.q, 'الإجابة', shown], after:['الجواب الصحيح', q.options[q.answer], ...(q.explain ? [q.explain] : [])], q: `${q.q} الإجابة: ${shown}`, options: ['صح','خطأ'], answer: yes ? 0 : 1, explain: `الجواب الصحيح: ${q.options[q.answer]}. ${q.explain || ''}` }; });
   let i = 0, right = 0, hearts = 3;
   const show = () => {
     const q = set[i];
@@ -142,7 +154,8 @@ function quiz(unit, mode){
       <p>${esc(mode === 'rev' ? 'مراجعة أخطائي' : unit)} — سؤال ${ar(i+1)} من ${ar(set.length)}</p><h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
       ${q.options.map((o,k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}
       <p id="x"></p><button class="go" id="next" hidden>التالي</button><br><button class="link" id="back">رجوع</button></div>`);
-    $('say').onclick = () => speak(mode === 'tf' ? q.q : `${q.q} ${q.options.join('، ')}`);
+    const parts = q.parts || [q.q, ...q.options];
+    $('say').onclick = () => speak(...parts); say(...parts);
     const opts = app.querySelectorAll('.opt');
     on('.opt', b => {
       const ok = +b.dataset.k === q.answer;
@@ -153,6 +166,7 @@ function quiz(unit, mode){
       persist();
       $('x').textContent = (ok ? 'أحسنتِ! ' : 'حاولي تتذكرين: ') + (q.explain || '');
       $('next').hidden = false;
+      say(ok ? 'أحسنتِ!' : 'حاولي تتذكرين', ...(q.after || (q.explain ? [q.explain] : [])));
     });
     $('next').onclick = () => (mode === 'boss' && (hearts <= 0 || right >= 6)) || ++i >= set.length ? done() : show();
     $('back').onclick = home;
@@ -175,7 +189,7 @@ function matchGame(unit){
   let sel = null, left = set.length, tries = 0;
   view(`<div class="card"><h1>وصلي كل سؤال بإجابته</h1><p>اضغطي السؤال، وبعدين إجابته</p><div class="match"><div>${set.map((q,i) => `<button class="opt" data-q="${i}">${esc(q.q)}</button>`).join('')}</div>
     <div>${shuffle(set.map((q,i) => i)).map(i => `<button class="opt" data-a="${i}">${esc(set[i].options[set[i].answer])}</button>`).join('')}</div></div><button class="link" id="back">رجوع</button></div>`);
-  $('back').onclick = home;
+  $('back').onclick = home; say('وصلي كل سؤال بإجابته');
   on('[data-q]', b => { app.querySelectorAll('[data-q]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = b; });
   on('[data-a]', b => {
     if (!sel) return toast('اختاري السؤال أول');
@@ -190,7 +204,7 @@ function matchGame(unit){
 function orderGame(unit){
   const [title, seq] = shuffle(SEQS[unit])[0]; let next = 0, miss = 0;
   view(`<div class="card"><h1>${title}</h1><p>اضغطي بالترتيب من الأول</p><ol id="done"></ol>${shuffle(seq).map(s => `<button class="opt">${s}</button>`).join('')}<button class="link" id="back">رجوع</button></div>`);
-  $('back').onclick = home;
+  $('back').onclick = home; say(title);
   on('.opt', b => {
     const ok = b.textContent === seq[next]; beep(ok);
     if (!ok) { miss++; b.classList.add('no'); return setTimeout(() => b.classList.remove('no'), 600); }
