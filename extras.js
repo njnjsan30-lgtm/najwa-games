@@ -28,17 +28,10 @@ function plantScreen(){
     <p>النبات يحتاج ماء وضوء وثاني أكسيد الكربون عشان يصنع غذاءه</p>`);
 }
 
-function mapScreen(){
-  let open = true;
-  page('1f5fa-fe0f', 'خريطة المغامرة', `<p>خذي نجمة في كل جزيرة عشان تنفتح اللي بعدها</p><div class="map">${UNITS.map(([n,c,a,b],i) => {
-    const locked = !open, stars = user.stars?.[n] || 0; open = stars > 0;
-    return `<button class="node ${locked ? 'lock' : ''}" data-m="${i}" style="background:${a};box-shadow:0 6px 0 ${b}">${img(locked ? '1f512' : c)}<span><b>${n}</b><small>${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</small></span></button>`; }).join('')}</div>`);
-  on('[data-m]', b => b.classList.contains('lock') ? toast('خلصي الجزيرة اللي قبلها أول') : pick(UNITS[b.dataset.m][0]));
-}
-
 function labScreen(){
-  page('1f52c', 'المختبر الافتراضي', `<button class="alt sun" id="l1">الدائرة الكهربائية</button><button class="alt guest" id="l2">دورة الماء</button><button class="alt pink" id="l3">خلط المواد وفصلها</button>`);
-  $('l1').onclick = circuitLab; $('l2').onclick = waterLab; $('l3').onclick = mixLab;
+  page('1f52c', 'المختبر الافتراضي', `<button class="alt sun" id="l1">الدائرة الكهربائية</button><button class="alt guest" id="l2">دورة الماء</button><button class="alt pink" id="l3">خلط المواد وفصلها</button>
+    <button class="alt violet" id="l4">المغناطيس</button><button class="alt new" id="l5">الظل</button><button class="alt guest" id="l6">يطفو أو يغوص</button>`);
+  $('l1').onclick = circuitLab; $('l2').onclick = waterLab; $('l3').onclick = mixLab; $('l4').onclick = magnetLab; $('l5').onclick = shadowLab; $('l6').onclick = floatLab;
 }
 
 function labPage(title, body){

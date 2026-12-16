@@ -34,6 +34,7 @@ function award(n){
   if (user.day !== day) { user.day = day; user.today = 0; }
   const got = Math.max(0, Math.min(n, DAILY - (user.today || 0)));
   user.today = (user.today || 0) + got; user.points += got;
+  if (got) flyPoints(got);
   if (got < n) toast('وصلتي حد نقاط اليوم، كملي لعب وبكرة تنحسب من جديد');
   return got;
 }
@@ -43,7 +44,7 @@ const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => 
 let user = null, uid = null, base = [], custom = [], hw = null, store, muted = (() => { try { return localStorage.getItem('njw-mute') === '1'; } catch { return false; } })(), ac, unsubs = [];
 const bank = () => [...base, ...custom];
 const floats = () => `<div class="float">${['1f680','1f9a0','1f30d','1fac0','1f308','1f52c'].map((c,i)=>img(c,'f'+i)).join('')}</div>`;
-function view(html){ unsubs.forEach(f => f()); unsubs = []; hush(); app.className = ''; app.innerHTML = floats() + html; void app.offsetWidth; app.className = 'enter'; scrollTo(0,0); }
+function view(html){ unsubs.forEach(f => f()); unsubs = []; hush(); document.body.style.background = ''; app.className = ''; app.innerHTML = floats() + html; void app.offsetWidth; app.className = 'enter'; scrollTo(0,0); }
 function redraw(html){ app.className = ''; app.innerHTML = floats() + html; }
 function toast(t){ const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.append(e); setTimeout(() => e.remove(), 2600); }
 function beep(ok){ if (muted) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -64,8 +65,8 @@ const BADGES = [['1f3af','أول إجابة',u=>u.points>=10],['1f525','٥٠ ن�
 
 async function persist(){
   if (!user || user.guest) return;
-  const {points, stars={}, wrong={}, char=null, hwDone='', spent=0, items=[], acc='', seen={}, day=0, today=0} = user;
-  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone, spent, items, acc, seen, day, today});
+  const {points, stars={}, wrong={}, char=null, hwDone='', spent=0, items=[], acc='', seen={}, day=0, today=0, cards=[], gift=0, chal=0} = user;
+  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone, spent, items, acc, seen, day, today, cards, gift, chal});
     await store.set(`board/${uid}`, {name:user.name, char, points}); }
   catch { toast('ما انحفظت النقاط، تأكدي من الإنترنت'); }
 }
@@ -119,17 +120,19 @@ function home(){
   const level = Math.floor(user.points/100)+1, got = user.points%100;
   const mistakes = Object.keys(user.wrong||{}).filter(id => bank().some(q => String(q.id) === id)).length;
   view(`<header>${img('1f9ea')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div><span class="p">${img('2b50')}${ar(user.points)}</span></header>
-  <section class="h">${avatar()}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}</p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
+  <section class="h">${avatar()}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}<br><small>${user.chal === day ? 'أخذتي مكافأة اليوم' : 'المكافأة: ٢٠ نقطة وبطاقة'}</small></p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
   <div class="lv"><b>المستوى ${ar(level)}</b><div class="bar"><s style="width:${got}%"></s></div><small>باقي ${ar(100-got)} نقطة</small></div>
   ${hw?.unit ? `<button class="hw" id="hw">${img('1f4dd')}<span><b>واجب المعلمة: ${esc(hw.unit)}</b><small>${user.hwDone===hw.key ? 'خلصتيه، أحسنتِ!' : 'آخر موعد: ' + esc(hw.due || 'مفتوح')}</small></span></button>` : ''}
-  <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`],['map','1f5fa-fe0f','خريطتي'],['lab','1f52c','المختبر'],['shop','1f6cd-fe0f','المتجر'],['plant','1f331','نبتتي']].map(([id,c,n],i) =>
+  ${user.gift === day ? '' : `<button class="hw gift" id="box">${img('1f381')}<span><b>هدية اليوم وصلت</b><small>اضغطي وافتحيها</small></span></button>`}
+  <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`],['map','1f5fa-fe0f','خريطتي'],['album','1f4d4','بطاقاتي'],['lab','1f52c','المختبر'],['shop','1f6cd-fe0f','المتجر'],['plant','1f331','نبتتي']].map(([id,c,n],i) =>
     `<button class="c" id="${id}" style="--a:#fff;--b:${UNITS[(i+4)%8][3]};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b></button>`).join('')}</div>
   <h2>اختاري مغامرتك</h2><div class="g">${UNITS.map(([n,c,a,b],i) =>
     `<button class="c" data-u="${i}" style="--a:${a};--b:${b};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b><em>${[0,1,2].map(k=>`<span class="${k<(user.stars?.[n]||0)?'':'off'}">${img('2b50')}</span>`).join('')}</em></button>`).join('')}</div>
   <h2>أوسمتي</h2><div class="badges">${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
   <p style="text-align:center"><button class="link" id="ch">غيري الشخصية</button><button class="link" id="snd">${muted?'شغلي الصوت':'اكتمي الصوت'}</button><button class="link" id="out">خروج</button></p>`);
   if (!greeted) { greeted = true; say('هلا فيك في منصة الألعاب'); }
-  $('daily').onclick = () => quiz(today[0]);
+  $('daily').onclick = () => quiz(today[0], 'daily');
+  if ($('box')) $('box').onclick = openBox; $('album').onclick = albumScreen;
   $('ch').onclick = charScreen;
   $('snd').onclick = () => { muted = !muted; try { localStorage.setItem('njw-mute', muted ? '1' : ''); } catch {} home(); };
   $('out').onclick = logout;
@@ -146,15 +149,15 @@ function pick(unit){
   view(`<div class="card">${img(u[1],'big')}<h1>${unit}</h1><p>وش تبين تلعبين؟</p>
     <button class="alt new" data-g="mc">اختاري الإجابة</button><button class="alt guest" data-g="tf">صح أو خطأ</button>
     <button class="alt pink" data-g="match">وصلي الإجابة</button><button class="alt sun" data-g="order">رتبي</button>
-    <button class="alt violet" data-g="boss">زعيم الوحدة</button><button class="link" id="back">رجوع</button></div>`);
-  say(unit, 'وش تبين تلعبين؟');
-  on('[data-g]', b => ({mc:() => quiz(unit), tf:() => quiz(unit,'tf'), match:() => matchGame(unit), order:() => orderGame(unit), boss:() => quiz(unit,'boss')})[b.dataset.g]());
+    <button class="alt violet" data-g="boss">زعيم الوحدة</button>${diagramsOf(unit).length ? '<button class="alt new" data-g="parts">سمي الأجزاء</button>' : ''}<br><button class="link" id="back">رجوع</button></div>`);
+  theme(unit); say(unit, 'وش تبين تلعبين؟');
+  on('[data-g]', b => ({mc:() => quiz(unit), tf:() => quiz(unit,'tf'), match:() => matchGame(unit), order:() => orderGame(unit), boss:() => quiz(unit,'boss'), parts:() => partsGame(unit)})[b.dataset.g]());
   $('back').onclick = home;
 }
 
-function finish(title, text, pts){
+function finish(title, text, pts, extra = ''){
   setTimeout(() => say(title), 0);
-  view(`<div class="card">${img('1f3c6','big')}<h1>${title}</h1><p>${text} وكسبتي ${ar(pts)} نقطة</p><button class="go" id="h">الرئيسية</button></div>`);
+  view(`<div class="card">${img('1f3c6','big')}<h1>${title}</h1><p>${text} وكسبتي ${ar(pts)} نقطة</p>${extra}<button class="go" id="h">الرئيسية</button></div>`);
   $('h').onclick = home;
 }
 
@@ -168,10 +171,11 @@ function quiz(unit, mode){
   let i = 0, right = 0, hearts = 3, earned = 0;
   const show = () => {
     const q = set[i];
-    view(`<div class="card">${mode === 'boss' ? `${img('1f409','big')}<div class="bar"><s style="width:${100 - right/6*100}%"></s></div><p>${Array(hearts).fill(img('2764-fe0f','mini')).join('')}</p>` : ''}
+    view(`<div class="card">${mode === 'boss' ? `<div class="boss" id="boss">${img('1f409','big')}</div><div class="bar"><s style="width:${100 - right/6*100}%"></s></div><p>${Array(hearts).fill(img('2764-fe0f','mini')).join('')}</p>` : ''}
       ${buddy()}<p>${esc(mode === 'rev' ? 'مراجعة أخطائي' : unit)} — سؤال ${ar(i+1)} من ${ar(set.length)}</p><h1>${esc(q.q)}</h1><button class="link" id="say">اسمعي السؤال</button>
       ${q.options.map((o,k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}
       <p id="x"></p><button class="go" id="next" hidden>التالي</button><br><button class="link" id="back">رجوع</button></div>`);
+    theme(q.unit || unit);
     const parts = q.parts || [q.q, ...q.options];
     $('say').onclick = () => speak(...parts); say(...parts);
     const opts = app.querySelectorAll('.opt');
@@ -181,6 +185,8 @@ function quiz(unit, mode){
       opts[q.answer].classList.add('ok'); user.wrong ||= {}; seen(q.id); react(ok);
       if (ok) { right++; earned += award(10); delete user.wrong[q.id]; }
       else { b.classList.add('no'); hearts--; user.wrong[q.id] = (user.wrong[q.id] || 0) + 1; }
+      if ($('boss')) { $('boss').className = 'boss ' + (ok ? 'hit' : 'roar'); app.querySelector('.bar s').style.width = `${Math.max(0, 100 - right/6*100)}%`;
+        app.querySelectorAll('.card .mini').forEach((h,k) => h.classList.toggle('lost', k >= hearts)); }
       persist();
       $('x').textContent = (ok ? 'أحسنتِ! ' : 'حاولي تتذكرين: ') + (q.explain || '');
       $('next').hidden = false;
@@ -190,13 +196,15 @@ function quiz(unit, mode){
     $('back').onclick = home;
   };
   const done = () => {
-    if (mode === 'boss') { const win = right >= 6; if (win) { earned += award(50); persist(); confetti(); }
-      return finish(win ? 'هزمتي الزعيم!' : 'الزعيم فاز هالمرة', `جاوبتي ${ar(right)} إجابات صح`, earned); }
+    if (mode === 'boss') { const win = right >= 6; if (win) { earned += award(50); persist(); celebrate(); }
+      return finish(win ? 'هزمتي الزعيم!' : 'الزعيم فاز هالمرة', `جاوبتي ${ar(right)} إجابات صح`, earned, win ? `<div class="boss down">${img('1f409','big')}</div>` : ''); }
     const n = right === set.length ? 3 : right >= set.length*.6 ? 2 : right ? 1 : 0;
     if (unit && n > (user.stars?.[unit]||0)) (user.stars ||= {})[unit] = n;
     if (mode === 'hw') user.hwDone = hw.key;
-    persist(); if (n === 3) confetti();
-    finish(n === 3 ? 'ممتازة، كلها صح!' : 'خلصتي التحدي', `جاوبتي ${ar(right)} من ${ar(set.length)}`, earned);
+    let extra = n === 3 ? `<div class="stars">${[0,1,2].map(k => img('2b50','s'+k)).join('')}</div>` : '';
+    if (mode === 'daily' && right >= 3 && user.chal !== today()) { user.chal = today(); earned += award(20); const c = giveCard(); if (c) extra += `<p>بطاقة التحدي</p>${cardHtml(c)}`; }
+    persist(); if (n === 3) celebrate();
+    finish(n === 3 ? 'ممتازة، كلها صح!' : 'خلصتي التحدي', `جاوبتي ${ar(right)} من ${ar(set.length)}`, earned, extra);
   };
   show();
 }
@@ -207,7 +215,7 @@ function matchGame(unit){
   let sel = null, left = set.length, tries = 0, earned = 0;
   view(`<div class="card">${buddy()}<h1>وصلي كل سؤال بإجابته</h1><p>اضغطي السؤال، وبعدين إجابته</p><div class="match"><div>${set.map((q,i) => `<button class="opt" data-q="${i}">${esc(q.q)}</button>`).join('')}</div>
     <div>${shuffle(set.map((q,i) => i)).map(i => `<button class="opt" data-a="${i}">${esc(set[i].options[set[i].answer])}</button>`).join('')}</div></div><button class="link" id="back">رجوع</button></div>`);
-  $('back').onclick = home; say('وصلي كل سؤال بإجابته');
+  theme(unit); $('back').onclick = home; say('وصلي كل سؤال بإجابته');
   on('[data-q]', b => { app.querySelectorAll('[data-q]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = b; });
   on('[data-a]', b => {
     if (!sel) return toast('اختاري السؤال أول');
@@ -222,7 +230,7 @@ function matchGame(unit){
 function orderGame(unit){
   const [title, seq] = shuffle(SEQS[unit])[0]; let next = 0, miss = 0;
   view(`<div class="card">${buddy()}<h1>${title}</h1><p>اضغطي بالترتيب من الأول</p><ol id="done"></ol>${shuffle(seq).map(s => `<button class="opt">${s}</button>`).join('')}<button class="link" id="back">رجوع</button></div>`);
-  $('back').onclick = home; say(title);
+  theme(unit); $('back').onclick = home; say(title);
   on('.opt', b => {
     const ok = b.textContent === seq[next]; beep(ok); react(ok);
     if (!ok) { miss++; b.classList.add('no'); return setTimeout(() => b.classList.remove('no'), 600); }
