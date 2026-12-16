@@ -29,7 +29,7 @@ const tStudents = safe(async () => {
     if (a.id === b.id) return toast('اختاري حسابين مختلفين');
     if (!confirm(`أنقل نقاط ${a.name} إلى ${b.name} وأقفل القديم؟`)) return;
     const points = a.points + b.points;
-    await store.patch(`users/${b.id}`, {points, stars:{...b.stars, ...a.stars}, wrong:{...b.wrong, ...a.wrong}});
+    await store.patch(`users/${b.id}`, {points, stars:{...b.stars, ...a.stars}, wrong:{...b.wrong, ...a.wrong}, spent:(a.spent||0)+(b.spent||0), items:[...new Set([...(a.items||[]), ...(b.items||[])])]});
     await store.set(`board/${b.id}`, {name:b.name, char:b.char, points});
     await store.set(`users/${a.id}`, {name:a.name, points:0, deleted:true}); await store.del(`board/${a.id}`); tStudents();
   });

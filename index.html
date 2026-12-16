@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>منصة الألعاب لطالبات المعلمة نجوى الحريصي</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/app-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7a5cff">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +17,8 @@
 <script src="store.js"></script>
 <script src="app.js"></script>
 <script src="live.js"></script>
+<script src="extras.js"></script>
 <script src="teacher.js"></script>
+<script>if (location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

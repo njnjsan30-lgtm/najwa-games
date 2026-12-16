@@ -39,8 +39,8 @@ const BADGES = [['1f3af','أول إجابة',u=>u.points>=10],['1f525','٥٠ ن�
 
 async function persist(){
   if (!user || user.guest) return;
-  const {points, stars={}, wrong={}, char=null, hwDone=''} = user;
-  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone});
+  const {points, stars={}, wrong={}, char=null, hwDone='', spent=0, items=[], acc=''} = user;
+  try { await store.patch(`users/${uid}`, {points, stars, wrong, char, hwDone, spent, items, acc});
     await store.set(`board/${uid}`, {name:user.name, char, points}); }
   catch { toast('ما انحفظت النقاط، تأكدي من الإنترنت'); }
 }
@@ -93,11 +93,11 @@ function home(){
   const level = Math.floor(user.points/100)+1, got = user.points%100;
   const mistakes = Object.keys(user.wrong||{}).filter(id => bank().some(q => String(q.id) === id)).length;
   view(`<header>${img('1f9ea')}<div><b>منصة الألعاب</b><p>لطالبات المعلمة نجوى الحريصي</p></div><span class="p">${img('2b50')}${ar(user.points)}</span></header>
-  <section class="h">${face(user.char)}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}</p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
+  <section class="h">${avatar()}<div><b>هلا ${esc(user.name)}!</b><p>تحدي اليوم: ${today[0]}</p><button class="go" id="daily">ابدئي</button></div>${img(today[1],'rk')}</section>
   <div class="lv"><b>المستوى ${ar(level)}</b><div class="bar"><s style="width:${got}%"></s></div><small>باقي ${ar(100-got)} نقطة</small></div>
   ${hw?.unit ? `<button class="hw" id="hw">${img('1f4dd')}<span><b>واجب المعلمة: ${esc(hw.unit)}</b><small>${user.hwDone===hw.key ? 'خلصتيه، أحسنتِ!' : 'آخر موعد: ' + esc(hw.due || 'مفتوح')}</small></span></button>` : ''}
-  <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`]].map(([id,c,n],i) =>
-    `<button class="c" id="${id}" style="--a:#fff;--b:${UNITS[i+4][3]};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b></button>`).join('')}</div>
+  <div class="g quick">${[['join','1f91d','تحدي الفصل'],['duel','1f3ae','تحدي صديقة'],['top','1f451','لوحة الشرف'],['rev','1f4da',`أخطائي (${ar(mistakes)})`],['map','1f5fa-fe0f','خريطتي'],['lab','1f52c','المختبر'],['shop','1f6cd-fe0f','المتجر'],['plant','1f331','نبتتي']].map(([id,c,n],i) =>
+    `<button class="c" id="${id}" style="--a:#fff;--b:${UNITS[(i+4)%8][3]};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b></button>`).join('')}</div>
   <h2>اختاري مغامرتك</h2><div class="g">${UNITS.map(([n,c,a,b],i) =>
     `<button class="c" data-u="${i}" style="--a:${a};--b:${b};--d:${i*.08}s"><span>${img(c)}</span><b>${n}</b><em>${[0,1,2].map(k=>`<span class="${k<(user.stars?.[n]||0)?'':'off'}">${img('2b50')}</span>`).join('')}</em></button>`).join('')}</div>
   <h2>أوسمتي</h2><div class="badges">${BADGES.map(([c,n,f])=>`<div class="${f(user)?'':'lock'}">${img(c)}<small>${n}</small></div>`).join('')}</div>
@@ -110,6 +110,7 @@ function home(){
   const need = f => () => user.guest ? toast('سجلي حساب عشان تلعبين مع البنات') : f();
   $('join').onclick = need(joinScreen); $('duel').onclick = need(duelScreen); $('top').onclick = need(boardScreen);
   $('rev').onclick = () => mistakes ? quiz(null, 'rev') : toast('ما عندك أخطاء، ممتازة!');
+  $('map').onclick = mapScreen; $('lab').onclick = labScreen; $('shop').onclick = shopScreen; $('plant').onclick = plantScreen;
   on('[data-u]', b => pick(UNITS[b.dataset.u][0]));
 }
 

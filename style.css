@@ -54,3 +54,9 @@ textarea{max-width:none}.code{font-size:64px;font-weight:900;letter-spacing:10px
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2160;color:#fff;border-radius:30px;padding:10px 22px;z-index:10;font-weight:700;text-align:center;width:max-content;max-width:90%}
 div.opt{cursor:default}.cert{border:8px double #f5b800}
 @media print{.noprint,.float,i{display:none!important}body{background:#fff}}
+.ava{position:relative;display:inline-block}.ava .acc{position:absolute;width:52px;height:52px;top:-18px;right:-8px;animation:bob 2.4s ease-in-out infinite}
+.chars .c small{display:block;font-weight:700}
+.map{display:flex;flex-direction:column;gap:22px;margin:14px 0}.node{display:flex;align-items:center;gap:12px;border:0;border-radius:40px;padding:8px 16px;width:78%;font-family:C;color:#2b2160;cursor:pointer;text-align:start}.node:nth-child(even){align-self:flex-end}.node img{width:60px}.node b,.node small{display:block}.node.lock{filter:grayscale(.9);opacity:.6}
+.lab{width:100%;max-width:420px}.rise{animation:rise 1.6s linear infinite}.rain{animation:rain 1s linear infinite}
+@keyframes rise{to{transform:translateY(-100px);opacity:0}}@keyframes rain{to{transform:translateY(105px)}}
+.mini-b.sel{background:#fff0a0}
